@@ -38,6 +38,18 @@ const spaceBodySchema = z.object({
   availableDays: z.array(z.number().int().min(0).max(6)).default([1, 2, 3, 4, 5]),
   openTime: z.string().default('09:00'),
   closeTime: z.string().default('18:00'),
+  weeklyHours: z
+    .array(
+      z.object({
+        day: z.number().int().min(0).max(6),
+        open: z.boolean(),
+        openTime: z.string().min(4),
+        closeTime: z.string().min(4),
+      }),
+    )
+    .optional()
+    .default([]),
+  blockedDates: z.array(z.string().min(8)).optional().default([]),
 });
 
 spaceRouter.get(

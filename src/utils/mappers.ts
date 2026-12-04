@@ -35,9 +35,14 @@ export function mapSpace(space: SpaceDocument) {
     reviewCount: space.reviewCount,
     city: space.city,
     address: space.address,
+    state: space.state ?? '',
+    country: space.country ?? '',
+    postalCode: space.postalCode ?? '',
     availableDays: space.availableDays,
     openTime: space.openTime,
     closeTime: space.closeTime,
+    weeklyHours: Array.isArray(space.weeklyHours) ? space.weeklyHours : [],
+    blockedDates: Array.isArray(space.blockedDates) ? space.blockedDates : [],
   };
 }
 

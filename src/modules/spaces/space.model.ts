@@ -34,6 +34,18 @@ const spaceSchema = new Schema(
     availableDays: { type: [Number], default: [1, 2, 3, 4, 5] },
     openTime: { type: String, default: '09:00' },
     closeTime: { type: String, default: '18:00' },
+    weeklyHours: {
+      type: [
+        {
+          day: { type: Number, min: 0, max: 6, required: true },
+          open: { type: Boolean, default: true },
+          openTime: { type: String, default: '09:00' },
+          closeTime: { type: String, default: '18:00' },
+        },
+      ],
+      default: undefined,
+    },
+    blockedDates: { type: [String], default: [] },
   },
   { timestamps: true },
 );
