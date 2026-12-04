@@ -35,6 +35,7 @@ export async function seedIfEmpty(): Promise<void> {
     phone: '+1 555 0101',
     passwordHash,
     role: 'booker',
+    roles: ['booker', 'host'],
   });
 
   const host = await UserModel.create({
@@ -43,6 +44,7 @@ export async function seedIfEmpty(): Promise<void> {
     phone: '+1 555 0202',
     passwordHash,
     role: 'host',
+    roles: ['booker', 'host'],
     businessName: 'Harbor Workspace Co.',
   });
 

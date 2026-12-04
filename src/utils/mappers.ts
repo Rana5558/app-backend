@@ -1,14 +1,17 @@
 import type { BookingDocument } from '../modules/bookings/booking.model.js';
 import type { SpaceDocument } from '../modules/spaces/space.model.js';
 import type { UserDocument } from '../modules/users/user.model.js';
+import { resolveUserRoles } from './roles.js';
 
 export function mapUser(user: UserDocument) {
+  const roles = resolveUserRoles(user);
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
     phone: user.phone ?? '',
     role: user.role,
+    roles,
     businessName: user.businessName || undefined,
     avatarUrl: user.avatarUrl || undefined,
     favoriteSpaceIds: user.favoriteSpaceIds ?? [],
