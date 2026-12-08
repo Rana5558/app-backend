@@ -31,6 +31,18 @@ const spaceSchema = new Schema(
     state: { type: String, default: '' },
     country: { type: String, default: '' },
     postalCode: { type: String, default: '' },
+    latitude: { type: Number },
+    longitude: { type: Number },
+    /** GeoJSON Point — coordinates: [lng, lat] for $near queries. */
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+      },
+      coordinates: {
+        type: [Number],
+      },
+    },
     availableDays: { type: [Number], default: [1, 2, 3, 4, 5] },
     openTime: { type: String, default: '09:00' },
     closeTime: { type: String, default: '18:00' },
@@ -49,6 +61,8 @@ const spaceSchema = new Schema(
   },
   { timestamps: true },
 );
+
+spaceSchema.index({ location: '2dsphere' });
 
 export type SpaceDocument = InferSchemaType<typeof spaceSchema> & {
   _id: mongoose.Types.ObjectId;

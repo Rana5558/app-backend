@@ -20,6 +20,16 @@ const bookingSchema = new Schema(
       index: true,
     },
     notes: { type: String, default: '' },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'paid', 'refunded'],
+      default: 'unpaid',
+      index: true,
+    },
+    paymentProvider: { type: String, default: '' },
+    razorpayOrderId: { type: String, default: '' },
+    razorpayPaymentId: { type: String, default: '' },
+    paidAt: { type: Date },
   },
   { timestamps: true },
 );

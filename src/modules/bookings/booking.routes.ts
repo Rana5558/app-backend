@@ -8,7 +8,8 @@ import { sendSuccess } from '../../utils/apiResponse.js';
 import { AppError } from '../../utils/AppError.js';
 import { HTTP_STATUS } from '../../constants/index.js';
 import { mapBooking } from '../../utils/mappers.js';
-import { calcDurationHours, calcPaymentSummary } from '../../utils/pricing.js';
+import { prepareBookingFromSlot } from './booking.validation.js';
+import { notifyUser } from '../notifications/push.service.js';
 
 const bookingRouter = Router();
 
@@ -73,105 +74,33 @@ bookingRouter.get(
   }),
 );
 
+/**
+ * Creates an unpaid booking request (legacy / admin).
+ * Checkout should use POST /payments/razorpay/order + verify instead.
+ */
 bookingRouter.post(
   '/',
   requireAuth,
   requireRole('booker'),
   asyncHandler(async (req, res) => {
     const body = createSchema.parse(req.body);
-    const space = await SpaceModel.findById(body.spaceId);
-    if (!space || space.status !== 'published') {
-      throw new AppError('Space not available', HTTP_STATUS.NOT_FOUND);
-    }
-
-    const durationHours = calcDurationHours(body.startTime, body.endTime);
-    if (durationHours <= 0) {
-      throw new AppError('End time must be after start time', HTTP_STATUS.BAD_REQUEST);
-    }
-    if (
-      space.minimumDurationHours != null &&
-      durationHours < (space.minimumDurationHours as number)
-    ) {
-      throw new AppError(
-        `Minimum duration is ${space.minimumDurationHours} hour(s)`,
-        HTTP_STATUS.BAD_REQUEST,
-      );
-    }
-
-    if (Array.isArray(space.blockedDates) && space.blockedDates.includes(body.date)) {
-      throw new AppError(
-        'This date is blocked by the host',
-        HTTP_STATUS.BAD_REQUEST,
-      );
-    }
-
-    const day = new Date(`${body.date}T12:00:00`).getDay();
-    const weekly = Array.isArray(space.weeklyHours) ? space.weeklyHours : [];
-    const dayHours = weekly.find((h) => h.day === day);
-    let openTime = space.openTime || '09:00';
-    let closeTime = space.closeTime || '18:00';
-
-    if (dayHours) {
-      if (!dayHours.open) {
-        throw new AppError(
-          'Space is not available on the selected day',
-          HTTP_STATUS.BAD_REQUEST,
-        );
-      }
-      openTime = dayHours.openTime || openTime;
-      closeTime = dayHours.closeTime || closeTime;
-    } else if (
-      Array.isArray(space.availableDays) &&
-      space.availableDays.length > 0 &&
-      !space.availableDays.includes(day)
-    ) {
-      throw new AppError(
-        'Space is not available on the selected day',
-        HTTP_STATUS.BAD_REQUEST,
-      );
-    }
-
-    if (body.startTime < openTime || body.endTime > closeTime) {
-      throw new AppError(
-        `Selected time is outside operating hours (${openTime}–${closeTime})`,
-        HTTP_STATUS.BAD_REQUEST,
-      );
-    }
-
-    const conflict = await BookingModel.findOne({
-      spaceId: String(space._id),
-      date: body.date,
-      status: { $in: ['pending', 'confirmed'] },
-      startTime: { $lt: body.endTime },
-      endTime: { $gt: body.startTime },
-    });
-    if (conflict) {
-      throw new AppError(
-        'This time slot overlaps an existing booking',
-        HTTP_STATUS.CONFLICT,
-      );
-    }
-
-    const payment = calcPaymentSummary(
-      space.price,
-      space.pricingType,
-      durationHours,
-    );
+    const prepared = await prepareBookingFromSlot(body);
 
     const booking = await BookingModel.create({
-      spaceId: String(space._id),
+      spaceId: prepared.spaceId,
       bookerId: req.auth!.sub,
       bookerName: req.auth!.name,
       bookerEmail: req.auth!.email,
-      date: body.date,
-      startTime: body.startTime,
-      endTime: body.endTime,
-      durationHours,
-      basePrice: payment.basePrice,
-      serviceFee: payment.serviceFee,
-      totalPrice: payment.totalPrice,
+      date: prepared.date,
+      startTime: prepared.startTime,
+      endTime: prepared.endTime,
+      durationHours: prepared.durationHours,
+      basePrice: prepared.basePrice,
+      serviceFee: prepared.serviceFee,
+      totalPrice: prepared.totalPrice,
       status: 'pending',
-      notes: body.notes,
+      notes: prepared.notes,
+      paymentStatus: 'unpaid',
     });
 
     return sendSuccess(
@@ -221,6 +150,37 @@ bookingRouter.patch(
 
     booking.status = status;
     await booking.save();
+
+    const space = await SpaceModel.findById(booking.spaceId);
+    const label = space?.name ?? 'your booking';
+    if (req.auth!.role === 'host') {
+      void notifyUser({
+        userId: booking.bookerId,
+        title: `Booking ${status}`,
+        body: `${label} was ${status} by the host.`,
+        type: 'booking',
+        prefer: 'bookings',
+        data: {
+          type: 'booking',
+          bookingId: String(booking._id),
+          status,
+        },
+      });
+    } else if (status === 'cancelled' && space) {
+      void notifyUser({
+        userId: space.hostId,
+        title: 'Booking cancelled',
+        body: `${booking.bookerName} cancelled ${label}.`,
+        type: 'booking',
+        prefer: 'bookings',
+        data: {
+          type: 'booking',
+          bookingId: String(booking._id),
+          status,
+        },
+      });
+    }
+
     return sendSuccess(res, { booking: mapBooking(booking) }, 'Booking updated');
   }),
 );

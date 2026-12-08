@@ -24,18 +24,22 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '12mb' }));
   app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      max: 300,
-      standardHeaders: true,
-      legacyHeaders: false,
-      message: {
-        success: false,
-        message: 'Too many requests, please try again later.',
-      },
-    }),
-  );
+  // Chat/messages poll every few seconds; a low global cap locks users out of login.
+  // Skip entirely in local/dev so Expo Go testing isn't blocked after a busy session.
+  if (env.NODE_ENV === 'production') {
+    app.use(
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 2000,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: {
+          success: false,
+          message: 'Too many requests, please try again later.',
+        },
+      }),
+    );
+  }
 
   app.use(env.API_PREFIX, apiRouter);
 

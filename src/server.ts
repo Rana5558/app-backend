@@ -2,11 +2,17 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
-import { seedIfEmpty } from './modules/seed/seed.service.js';
+import {
+  ensureDemoReviews,
+  ensureSpaceCoordinates,
+  seedIfEmpty,
+} from './modules/seed/seed.service.js';
 
 async function bootstrap(): Promise<void> {
   await connectDatabase();
   await seedIfEmpty();
+  await ensureSpaceCoordinates();
+  await ensureDemoReviews();
 
   const app = createApp();
   const server = http.createServer(app);

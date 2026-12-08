@@ -22,6 +22,11 @@ const userSchema = new Schema(
     businessName: { type: String, default: '', trim: true },
     avatarUrl: { type: String, default: '' },
     favoriteSpaceIds: { type: [String], default: [] },
+    expoPushTokens: { type: [String], default: [] },
+    notificationPrefs: {
+      messages: { type: Boolean, default: true },
+      bookings: { type: Boolean, default: true },
+    },
   },
   { timestamps: true },
 );

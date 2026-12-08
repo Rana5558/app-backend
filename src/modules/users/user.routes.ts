@@ -18,6 +18,19 @@ userRouter.patch(
       name: z.string().min(2).optional(),
       phone: z.string().optional(),
       businessName: z.string().optional(),
+      /** JPEG/PNG data-URI or remote URL; empty string clears the photo. */
+      avatarUrl: z
+        .string()
+        .max(1_800_000)
+        .optional()
+        .refine(
+          (v) =>
+            v == null ||
+            v === '' ||
+            v.startsWith('data:image/') ||
+            /^https?:\/\//i.test(v),
+          'Avatar must be an image data URI or URL',
+        ),
     });
     const body = schema.parse(req.body);
     const user = await UserModel.findById(req.auth!.sub);
@@ -26,6 +39,7 @@ userRouter.patch(
     if (body.name != null) user.name = body.name;
     if (body.phone != null) user.phone = body.phone;
     if (body.businessName != null) user.businessName = body.businessName;
+    if (body.avatarUrl != null) user.avatarUrl = body.avatarUrl;
     await user.save();
 
     return sendSuccess(res, { user: mapUser(user) }, 'Profile updated');
